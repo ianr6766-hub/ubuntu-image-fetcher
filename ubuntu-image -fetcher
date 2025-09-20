@@ -1,0 +1,74 @@
+# Ubuntu Image Fetcher
+# Connects to the global web community to fetch images mindfully
+# Ensures respect, error handling, and organization of fetched content
+
+import requests
+import os
+from urllib.parse import urlparse
+import hashlib
+
+# Directory to store fetched images
+IMAGE_DIR = "Fetched_Images"
+
+def fetch_image(url, downloaded_hashes):
+    """
+    Fetch a single image from a URL and save it if not duplicate.
+    Checks content-type and handles errors gracefully.
+    """
+    try:
+        headers = {"User-Agent": "UbuntuImageFetcher/1.0"}  # Respectful user agent
+        response = requests.get(url, timeout=10, headers=headers)
+        response.raise_for_status()  # Raise exception for HTTP errors
+
+        # Check Content-Type header
+        if not response.headers.get("Content-Type", "").startswith("image"):
+            print(f"✗ Skipped URL (not an image): {url}")
+            return
+
+        # Extract filename from URL or generate one
+        parsed_url = urlparse(url)
+        filename = os.path.basename(parsed_url.path)
+        if not filename:
+            filename = "downloaded_image.jpg"
+
+        # Compute hash to prevent duplicates
+        image_hash = hashlib.md5(response.content).hexdigest()
+        if image_hash in downloaded_hashes:
+            print(f"⚠ Duplicate image detected, skipping: {filename}")
+            return
+        downloaded_hashes.add(image_hash)
+
+        # Save the image
+        filepath = os.path.join(IMAGE_DIR, filename)
+        with open(filepath, 'wb') as f:
+            f.write(response.content)
+
+        print(f"✓ Successfully fetched: {filename}")
+        print(f"✓ Image saved to {filepath}")
+
+    except requests.exceptions.RequestException as e:
+        print(f"✗ Connection error: {e}")
+    except Exception as e:
+        print(f"✗ An error occurred: {e}")
+
+def main():
+    print("Welcome to the Ubuntu Image Fetcher")
+    print("A tool for mindfully collecting images from the web\n")
+
+    # Create directory if it doesn't exist
+    os.makedirs(IMAGE_DIR, exist_ok=True)
+
+    # Set to store hashes of downloaded images (prevent duplicates)
+    downloaded_hashes = set()
+
+    # Prompt user for one or multiple URLs (comma-separated)
+    urls_input = input("Please enter image URL(s) (comma-separated for multiple): ")
+    urls = [url.strip() for url in urls_input.split(",") if url.strip()]
+
+    for url in urls:
+        fetch_image(url, downloaded_hashes)
+
+    print("\nConnection strengthened. Community enriched.")
+
+if __name__ == "__main__":
+    main()
